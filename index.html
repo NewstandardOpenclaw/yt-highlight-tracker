@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日本人選手 ハイライト動画トラッカー</title>
+    <style>
+        :root {
+            --bg: #0f0f0f;
+            --surface: #1a1a1a;
+            --surface2: #242424;
+            --border: #333;
+            --text: #e8e8e8;
+            --muted: #888;
+            --accent: #ff0000;
+            --accent-dark: #cc0000;
+            --tag: #2a2a2a;
+            --error-bg: #3a1010;
+            --error-border: #7a2020;
+            --error-text: #f87171;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif;
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        /* ===== HEADER ===== */
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 24px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+
+        .header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .logo {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            letter-spacing: -0.01em;
+        }
+
+        .logo span { color: var(--accent); }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .api-group {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+            min-width: 280px;
+        }
+
+        input[type="password"], input[type="text"] {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text);
+            font-size: 0.84rem;
+            outline: none;
+            padding: 8px 12px;
+            transition: border-color 0.15s;
+            width: 100%;
+        }
+
+        input[type="password"]:focus,
+        input[type="text"]:focus {
+            border-color: var(--accent);
+        }
+
+        input[type="password"]::placeholder {
+            color: var(--muted);
+        }
+
+        .btn-search {
+            background: var(--accent);
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.84rem;
+            font-weight: 600;
+            padding: 8px 18px;
+            transition: background 0.15s;
+            white-space: nowrap;
+        }
+
+        .btn-search:hover:not(:disabled) { background: var(--accent-dark); }
+        .btn-search:disabled { background: #444; cursor: not-allowed; }
+
+        .period-group {
+            display: flex;
+            gap: 0;
+        }
+
+        .btn-period {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 7px 14px;
+            transition: all 0.15s;
+        }
+
+        .btn-period:first-child { border-radius: 6px 0 0 6px; }
+        .btn-period:last-child  { border-radius: 0 6px 6px 0; }
+        .btn-period + .btn-period { border-left: none; }
+
+        .btn-period.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+            z-index: 1;
+        }
+
+        .btn-period:hover:not(.active) {
+            background: #2e2e2e;
+            color: var(--text);
+        }
+
+        /* ===== MAIN ===== */
+        main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px 24px;
+        }
+
+        /* ===== STATUS / PROGRESS ===== */
+        .status-row {
+            align-items: center;
+            display: flex;
+            gap: 12px;
+            margin-bottom: 14px;
+            min-height: 24px;
+        }
+
+        .status-text {
+            color: var(--muted);
+            font-size: 0.83rem;
+        }
+
+        .progress-track {
+            background: var(--surface2);
+            border-radius: 4px;
+            flex: 1;
+            height: 4px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress-fill {
+            background: var(--accent);
+            height: 100%;
+            transition: width 0.25s ease;
+            width: 0%;
+        }
+
+        /* ===== ERROR ===== */
+        .error-box {
+            background: var(--error-bg);
+            border: 1px solid var(--error-border);
+            border-radius: 6px;
+            color: var(--error-text);
+            display: none;
+            font-size: 0.83rem;
+            margin-bottom: 14px;
+            padding: 10px 14px;
+        }
+
+        /* ===== GRID ===== */
+        .grid {
+            display: grid;
+            gap: 14px;
+            grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        }
+
+        /* ===== CARD ===== */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: inherit;
+            display: block;
+            overflow: hidden;
+            text-decoration: none;
+            transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .card:hover {
+            border-color: #4a4a4a;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            transform: translateY(-2px);
+        }
+
+        .thumb-wrap {
+            overflow: hidden;
+            padding-top: 56.25%;
+            position: relative;
+            background: #111;
+        }
+
+        .thumb-wrap img {
+            height: 100%;
+            left: 0;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            width: 100%;
+            transition: transform 0.2s;
+        }
+
+        .card:hover .thumb-wrap img {
+            transform: scale(1.03);
+        }
+
+        .card-body {
+            padding: 11px 13px 12px;
+        }
+
+        .card-title {
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            display: -webkit-box;
+            font-size: 0.86rem;
+            font-weight: 600;
+            line-height: 1.4;
+            margin-bottom: 7px;
+            overflow: hidden;
+        }
+
+        .card-meta {
+            color: var(--muted);
+            display: flex;
+            font-size: 0.74rem;
+            gap: 8px;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .card-channel {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .card-date { white-space: nowrap; }
+
+        .card-desc {
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            color: var(--muted);
+            display: -webkit-box;
+            font-size: 0.73rem;
+            line-height: 1.45;
+            overflow: hidden;
+        }
+
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 9px;
+        }
+
+        .tag {
+            background: var(--tag);
+            border-radius: 4px;
+            font-size: 0.69rem;
+            padding: 2px 7px;
+        }
+
+        .tag-player { color: #4ade80; }
+
+        /* ===== EMPTY STATE ===== */
+        .empty {
+            color: var(--muted);
+            font-size: 0.9rem;
+            grid-column: 1 / -1;
+            padding: 48px 0;
+            text-align: center;
+        }
+
+        /* ===== LOADING SKELETON ===== */
+        .skeleton {
+            animation: shimmer 1.5s infinite linear;
+            background: linear-gradient(90deg, var(--surface2) 25%, #2e2e2e 50%, var(--surface2) 75%);
+            background-size: 200% 100%;
+            border-radius: 10px;
+            height: 260px;
+        }
+
+        @keyframes shimmer {
+            from { background-position: 200% 0; }
+            to   { background-position: -200% 0; }
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 640px) {
+            header { padding: 12px 16px; }
+            main   { padding: 16px; }
+            .api-group { min-width: 100%; }
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-inner">
+        <div class="logo">⚽ 日本人選手 <span>ハイライト</span> トラッカー</div>
+        <div class="controls">
+            <div class="api-group">
+                <input type="password" id="apiKey" placeholder="YouTube Data API v3 キーを入力" />
+                <button class="btn-search" id="searchBtn" onclick="startSearch()">検索</button>
+            </div>
+            <div class="period-group">
+                <button class="btn-period active" data-days="1" onclick="setPeriod(this)">直近1日</button>
+                <button class="btn-period" data-days="3" onclick="setPeriod(this)">直近3日</button>
+                <button class="btn-period" data-days="7" onclick="setPeriod(this)">直近7日</button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main>
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="status-row">
+        <span class="status-text" id="statusText">APIキーを入力して検索ボタンを押してください</span>
+        <div class="progress-track" id="progressTrack">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+
+    <div class="grid" id="grid">
+        <div class="empty">検索結果がここに表示されます</div>
+    </div>
+</main>
+
+<script src="config.js" onerror="void 0"></script>
+<script src="players.js"></script>
+<script>
+const PLAYERS = window.PLAYERS;
+
+let selectedDays = 1;
+let allVideos    = [];
+
+// ===== Controls =====
+function setPeriod(btn) {
+    document.querySelectorAll('.btn-period').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDays = parseInt(btn.dataset.days);
+}
+
+// ===== API =====
+function getPublishedAfter(days) {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    d.setHours(0, 0, 0, 0);
+    return d.toISOString();
+}
+
+async function fetchPlayer(apiKey, name, publishedAfter) {
+    const q   = encodeURIComponent(name + ' ハイライト');
+    const url = `https://www.googleapis.com/youtube/v3/search`
+              + `?part=snippet`
+              + `&q=${q}`
+              + `&type=video`
+              + `&publishedAfter=${encodeURIComponent(publishedAfter)}`
+              + `&maxResults=25`
+              + `&order=date`
+              + `&key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(url);
+    if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.error?.message || `HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    return (data.items || []).map(item => ({
+        id:          item.id.videoId,
+        title:       item.snippet.title,
+        channel:     item.snippet.channelTitle,
+        publishedAt: item.snippet.publishedAt,
+        description: item.snippet.description,
+        thumb:       (item.snippet.thumbnails?.medium
+                   || item.snippet.thumbnails?.default
+                   || {}).url || '',
+        player: name,
+    }));
+}
+
+// ===== Main search =====
+async function startSearch() {
+    const apiKey = document.getElementById('apiKey').value.trim();
+    if (!apiKey) { showError('APIキーを入力してください'); return; }
+
+    hideError();
+    setSearching(true);
+    showProgress(true);
+    document.getElementById('grid').innerHTML = renderSkeletons(6);
+    allVideos = [];
+
+    const publishedAfter = getPublishedAfter(selectedDays);
+    const collected = [];
+    const errors    = [];
+
+    for (let i = 0; i < PLAYERS.length; i++) {
+        const name = PLAYERS[i];
+        setStatus(`検索中… ${i + 1} / ${PLAYERS.length}（${name}）`);
+        setProgress((i / PLAYERS.length) * 100);
+
+        try {
+            const videos = await fetchPlayer(apiKey, name, publishedAfter);
+            collected.push(...videos);
+        } catch (e) {
+            errors.push(`${name}: ${e.message}`);
+            if (i === 0 && errors.length === 1) {
+                const msg = e.message.includes('keyInvalid') || e.message.includes('API key')
+                    ? 'APIキーが無効です。正しいYouTube Data API v3のキーを入力してください。'
+                    : e.message;
+                showError(msg);
+                setSearching(false);
+                showProgress(false);
+                setStatus('エラーが発生しました');
+                document.getElementById('grid').innerHTML = '<div class="empty">検索できませんでした</div>';
+                return;
+            }
+        }
+    }
+
+    // Deduplicate by video ID
+    const seen = new Set();
+    allVideos = collected.filter(v => {
+        if (seen.has(v.id)) return false;
+        seen.add(v.id);
+        return true;
+    });
+
+    // Sort newest first
+    allVideos.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+
+    setProgress(100);
+    showProgress(false);
+    setSearching(false);
+
+    if (errors.length > 0) {
+        showError('一部の選手で取得エラー: ' + errors.join(' / '));
+    }
+
+    renderVideos();
+}
+
+// ===== Render =====
+function renderVideos() {
+    const total = allVideos.length;
+    setStatus(total === 0 ? '動画が見つかりませんでした' : `${total} 件`);
+
+    const grid = document.getElementById('grid');
+    if (total === 0) {
+        grid.innerHTML = '<div class="empty">動画が見つかりませんでした</div>';
+        return;
+    }
+
+    grid.innerHTML = allVideos.map(v => `
+        <a class="card" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener noreferrer">
+            <div class="thumb-wrap">
+                <img src="${esc(v.thumb)}" alt="" loading="lazy" onerror="this.style.opacity='0'" />
+            </div>
+            <div class="card-body">
+                <div class="card-title">${esc(v.title)}</div>
+                <div class="card-meta">
+                    <span class="card-channel">${esc(v.channel)}</span>
+                    <span class="card-date">${fmtDate(v.publishedAt)}</span>
+                </div>
+                ${v.description ? `<div class="card-desc">${esc(v.description)}</div>` : ''}
+                <div class="card-tags">
+                    <span class="tag tag-player">${esc(v.player)}</span>
+                </div>
+            </div>
+        </a>
+    `).join('');
+}
+
+function renderSkeletons(n) {
+    return Array.from({ length: n }, () => '<div class="skeleton"></div>').join('');
+}
+
+// ===== Helpers =====
+function esc(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function fmtDate(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString('ja-JP', {
+        month:  'numeric',
+        day:    'numeric',
+        hour:   '2-digit',
+        minute: '2-digit',
+    });
+}
+
+function setStatus(msg) {
+    document.getElementById('statusText').textContent = msg;
+}
+
+function setProgress(pct) {
+    document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function showProgress(visible) {
+    document.getElementById('progressTrack').style.display = visible ? 'block' : 'none';
+    if (visible) setProgress(0);
+}
+
+function setSearching(on) {
+    document.getElementById('searchBtn').disabled = on;
+    document.getElementById('searchBtn').textContent = on ? '検索中…' : '検索';
+}
+
+function showError(msg) {
+    const el = document.getElementById('errorBox');
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+
+function hideError() {
+    document.getElementById('errorBox').style.display = 'none';
+}
+
+document.getElementById('apiKey').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startSearch();
+});
+
+// Pre-fill API key from config.js if loaded
+if (window.YT_API_KEY && window.YT_API_KEY !== 'YOUR_API_KEY_HERE') {
+    document.getElementById('apiKey').value = window.YT_API_KEY;
+    setStatus('config.js のAPIキーを読み込みました。検索ボタンを押してください');
+}
+</script>
+
+</body>
+</html>
